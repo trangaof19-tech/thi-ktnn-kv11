@@ -1004,10 +1004,10 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
   function prefillFromEmail() {
     var em = $('fEmail').value.trim().toLowerCase();
     if (emailOk(em) || ($('fHoTen').value && $('fPhongBan').value)) return;
-    call('getPersonal', em).then(function (d) {
-      if (!d.profile) return;
-      if (!$('fHoTen').value) $('fHoTen').value = d.profile.hoTen;
-      if (!$('fPhongBan').value) $('fPhongBan').value = d.profile.phongBan;
+    call('lookupProfile', em).then(function (p) {
+      if (!p) return;
+      if (!$('fHoTen').value) $('fHoTen').value = p.hoTen;
+      if (!$('fPhongBan').value) $('fPhongBan').value = p.phongBan;
     }).catch(function () {});
   }
 
@@ -1082,6 +1082,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     clearInterval(timerId);
     if (!ex.practice) { tick(); timerId = setInterval(tick, 1000); }
     if (!ex.practice && ex.leave >= 2) leaveSubmit();   // đã rời màn hình 2 lần trước khi tải lại trang
+    else if (!ex.practice && ex.leave === 1 && !ex.warned) showLeaveWarning();
   }
 
   function saveState() {
@@ -1187,6 +1188,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
       saveState(); renderQ();
     };
     $('btnSubmit').onclick = function () {
+      if (ex.auto) { doSubmit(ex.auto); return; }   // đang chờ nộp tự động (hết giờ / rời màn hình) mà lỗi mạng
       var todo = ex.qs.filter(function (q) { return !ex.ans[q.id]; }).length;
       var fl = Object.keys(ex.flags).length;
       var html = '<p>Đã làm <b>' + (ex.qs.length - todo) + '/' + ex.qs.length + '</b> câu.</p>' +
@@ -1211,16 +1213,20 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
         ex.leave++; saveState();
         if (ex.leave >= 2) leaveSubmit();
       } else if (ex.leave === 1 && !ex.warned) {
-        ex.warned = true; saveState();
-        confirmBox('Cảnh báo rời màn hình',
-          '<p>Bạn vừa <b>rời khỏi màn hình làm bài</b> (lần 1).</p>' +
-          '<p class="warn-line">Nếu rời khỏi màn hình thêm <b>1 lần nữa</b>, hệ thống sẽ <b>TỰ ĐỘNG NỘP BÀI</b>.</p>',
-          'Tôi đã hiểu, làm tiếp', false);
+        showLeaveWarning();
       }
     });
     window.addEventListener('beforeunload', function (e) {
       if (ex && !ex.finished && !$('view-exam').classList.contains('hidden')) { e.preventDefault(); e.returnValue = ''; }
     });
+  }
+
+  function showLeaveWarning() {
+    ex.warned = true; saveState();
+    confirmBox('Cảnh báo rời màn hình',
+      '<p>Bạn vừa <b>rời khỏi màn hình làm bài</b> (lần 1). Đóng hoặc tải lại trang cũng được tính là rời màn hình.</p>' +
+      '<p class="warn-line">Nếu rời khỏi màn hình thêm <b>1 lần nữa</b>, hệ thống sẽ <b>TỰ ĐỘNG NỘP BÀI</b>.</p>',
+      'Tôi đã hiểu, làm tiếp', false);
   }
 
   function leaveSubmit() {
@@ -1237,6 +1243,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     if (!ex || ex.finished || ex.locked) return;
     ex.locked = true;
     clearInterval(timerId);
+    $('modal').classList.add('hidden');
     $('timer').textContent = '00:00';
     $('miniTimer').textContent = '00:00';
     saveState();
@@ -1248,6 +1255,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     if (!ex || ex.finished || (ex.submitting && !attempt)) return;
     ex.submitting = true;
     ex.locked = true;
+    if (auto) ex.auto = auto;
     attempt = attempt || 1;
     loading(true, auto === 'leave' ? 'Bạn đã rời khỏi màn hình làm bài lần 2 - hệ thống tự động nộp bài...' :
       auto ? 'Đã hết thời gian làm bài. Bài làm đã được khoá, hệ thống đang nộp bài...' : 'Đang nộp bài...');
@@ -1319,19 +1327,29 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     var t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
     return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
-  function loadRank(force) {
+  function localDay() {
+    var n = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; };
+    return n.getFullYear() + '-' + p(n.getMonth() + 1) + '-' + p(n.getDate());
+  }
+  function loadRank(force, retry) {
     var tickCd = function () {
       var ms = msToMidnight();
       $('rkCountdown').textContent = hms(ms);
       if (ms < 1000) setTimeout(function () { loadRank(true); }, 1500);   // qua 24:00 -> bảng ngày mới
     };
     clearInterval(rankTimer); tickCd(); rankTimer = setInterval(tickCd, 1000);
-    if (!force && $('rkPodiums').dataset.loaded === '1') return;
+    var box = $('rkPodiums');
+    if (!force && box.dataset.loaded === '1' && box.dataset.day === localDay()) return;
+    rankRetry = retry || 0;
     $('rkPodiums').innerHTML = '<div class="card empty">Đang tải bảng xếp hạng...</div>';
     callRetry(5, 'getLeaderboard').then(renderRank).catch(function (e) { toast(e.message, true); });
   }
+  var rankRetry = 0;
   function renderRank(d) {
     $('rkPodiums').dataset.loaded = '1';
+    $('rkPodiums').dataset.day = localDay();
+    // đồng hồ máy chạy nhanh hơn máy chủ: vừa qua 24:00 mà máy chủ vẫn trả ngày cũ -> thử lại sau 5 giây (tối đa 12 lần)
+    if (d.ngay < localDay() && rankRetry < 12) setTimeout(function () { loadRank(true, rankRetry + 1); }, 5000);
     var parts = d.ngay.split('-');
     $('rkDate').textContent = 'Ngày ' + parts[2] + '/' + parts[1] + '/' + parts[0] + ' · xếp theo số câu đúng, bằng nhau thì ai làm nhanh hơn xếp trên';
     var best = 0;
@@ -1347,7 +1365,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
       var rest = L.slice(3, 10).map(function (a, i) {
         return '<li><span class="rk-no">' + (i + 4) + '</span><span class="rk-name">' + esc(a.hoTen) + '</span><span class="rk-sc">' + a.correct + '/' + a.total + ' · ' + fmtTime(a.sec) + '</span></li>';
       }).join('');
-      return '<div class="card podium"><h3>' + esc(n) + ' <span class="muted">· ' + L.length + ' người</span></h3>' +
+      return '<div class="card podium"><h3>' + esc(n) + ' <span class="muted">· ' + ((d.soNguoi && d.soNguoi[n]) || L.length) + ' người</span></h3>' +
         (top || '<div class="empty">Chưa có ai thi hôm nay</div>') + (rest ? '<ol class="rk-rest">' + rest + '</ol>' : '') + '</div>';
     }).join('');
     var mx = Math.max.apply(null, [1].concat(d.phong.map(function (p) { return p.diemTB; })));
@@ -1405,6 +1423,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     var all = d.wrong[me.show] || [], L = all.slice(0, me.limit);
     $('meWrongTitle').textContent = 'Đang xem: ' + (me.show === 'H' ? 'câu ngoài ngân hàng câu hỏi' : 'câu trong ngân hàng câu hỏi') +
       ' · ' + L.length + '/' + d.soSai[me.show] + ' câu (câu sai nhiều lần xếp trước)';
+    if (d.hienDapAn === false) $('meWrongTitle').textContent += ' · Kỳ thi hiện không công bố đáp án.';
     $('meWrongList').innerHTML = L.length ? L.map(function (w, i) {
       return wrongCard(w, (i + 1) + '. ', esc(w.lv) + ' · ' + esc(w.muc) + ' · đã sai ' + w.lanSai + ' lần');
     }).join('') + (all.length > L.length ? '<div class="row-gap"><button class="btn btn-outline" id="meMore" type="button">Xem thêm 10 câu</button></div>' : '')
@@ -1540,7 +1559,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     if ($('flLatest').checked) {
       var latest = {};
       list.forEach(function (a) {
-        var k = String(a.hoTen).toLowerCase().trim() + '|' + a.phongBan + '|' + a.ngach;
+        var k = (a.email || String(a.hoTen).toLowerCase().trim() + '|' + a.phongBan) + '|' + a.ngach;
         if (!latest[k] || latest[k].t < a.t) latest[k] = a;
       });
       list = Object.keys(latest).map(function (k) { return latest[k]; });
@@ -1552,7 +1571,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     if (!adm.data) return;
     var L = adm.filtered = applyFilters(), n = adm.data.nguong;
     var people = {};
-    L.forEach(function (a) { people[String(a.hoTen).toLowerCase().trim() + '|' + a.phongBan] = 1; });
+    L.forEach(function (a) { people[a.email || String(a.hoTen).toLowerCase().trim() + '|' + a.phongBan] = 1; });
     var avg = L.length ? L.reduce(function (s, a) { return s + a.score; }, 0) / L.length : 0;
     var pass = L.filter(function (a) { return a.score >= n.dat; }).length;
     var avgSec = L.length ? L.reduce(function (s, a) { return s + a.sec; }, 0) / L.length : 0;

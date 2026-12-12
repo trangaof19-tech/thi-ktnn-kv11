@@ -289,12 +289,15 @@ input[type=email] { width: 100%; font: inherit; color: var(--text); background: 
 input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px rgba(42,120,214,.18); }
 .field.invalid input[type=email] { border-color: var(--bad); }
 
-/* thanh tab thí sinh: 3 nút cùng cỡ */
-.ctabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; padding: 5px; margin-bottom: 14px; box-shadow: var(--shadow); }
-.ctab { font: inherit; font-weight: 600; font-size: 14px; border: 0; background: transparent; color: var(--text-2); padding: 9px 8px; border-radius: 8px; cursor: pointer; }
-.ctab:hover { background: var(--surface-2); }
-.ctab.active { background: var(--primary); color: #fff; }
+/* thanh tab thí sinh: 3 nút cùng cỡ, mỗi tab một màu, không khung bao */
+.ctabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+.ctab { font: inherit; font-weight: 700; font-size: 15px; border: 2px solid var(--tc); background: var(--tc-soft); color: var(--tc-ink);
+  padding: 10px 8px; border-radius: 10px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.ctab:hover { box-shadow: 0 2px 8px rgba(16, 24, 40, .12); }
+.ctab.active { background: var(--tc); color: #fff; box-shadow: 0 2px 8px rgba(16, 24, 40, .18); }
+.ctab[data-v=info] { --tc: #c8102e; --tc-soft: #fdebee; --tc-ink: #a00c24; }
+.ctab[data-v=rank] { --tc: #d98b00; --tc-soft: #fff4dc; --tc-ink: #8a5800; }
+.ctab[data-v=me]   { --tc: #1b8a4a; --tc-soft: #e4f5ea; --tc-ink: #12693a; }
 
 /* màn hình nhập thông tin: 2 cột, gọn trong 1 màn hình */
 .info-grid { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 16px; max-width: 1120px; margin: 0 auto; align-items: stretch; }
@@ -505,7 +508,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
           </div>
           <form id="infoForm" novalidate>
             <label class="field">
-              <span>Email công vụ <span class="req">*</span> <small class="muted">(dùng để xem lại thành tích trên máy khác)</small></span>
+              <span>Email công vụ <span class="req">*</span></span>
               <input type="email" id="fEmail" autocomplete="email" maxlength="120" placeholder="Nhập email công vụ của bạn">
               <small class="err" data-for="fEmail"></small>
             </label>

@@ -1354,7 +1354,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
     // đồng hồ máy chạy nhanh hơn máy chủ: vừa qua 24:00 mà máy chủ vẫn trả ngày cũ -> thử lại sau 5 giây (tối đa 12 lần)
     if (d.ngay < localDay() && rankRetry < 12) setTimeout(function () { loadRank(true, rankRetry + 1); }, 5000);
     var parts = d.ngay.split('-');
-    $('rkDate').textContent = 'Ngày ' + parts[2] + '/' + parts[1] + '/' + parts[0] + ' · xếp theo số câu đúng, bằng nhau thì ai làm nhanh hơn xếp trên';
+    $('rkDate').textContent = 'Ngày ' + parts[2] + '/' + parts[1] + '/' + parts[0];
     var best = 0;
     d.ngach.forEach(function (n) { (d.byNgach[n] || []).forEach(function (a) { if (a.score > best) best = a.score; }); });
     $('rkKpis').innerHTML = [['Lượt thi hôm nay', d.tongLuot], ['Thí sinh tham gia', d.tongNguoi], ['Điểm cao nhất', d.tongLuot ? fmtNum(best) : '–']]

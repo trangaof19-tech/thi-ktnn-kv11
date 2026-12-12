@@ -1,5 +1,5 @@
-/* Thi KTNN - service worker (a7925de063) */
-const CACHE = 'thiktnn-a7925de063';
+/* Thi KTNN - service worker (419f57bf13) */
+const CACHE = 'thiktnn-419f57bf13';
 const SHELL = ['./', './index.html', './quantri.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

@@ -300,7 +300,7 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
 .ctab[data-v=me]   { --tc: #1b8a4a; --tc-soft: #e4f5ea; --tc-ink: #12693a; }
 
 /* màn hình nhập thông tin: 2 cột, gọn trong 1 màn hình */
-.info-grid { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 16px; max-width: 1120px; margin: 0 auto; align-items: stretch; }
+.info-grid { display: grid; grid-template-columns: minmax(300px, 34%) minmax(0, 1fr); gap: 16px; margin: 0; align-items: stretch; }
 .info-grid .card { margin: 0; }
 .info-side { display: flex; flex-direction: column; }
 .info-side .hero { padding: 0 0 12px; margin-bottom: 12px; }
@@ -322,6 +322,32 @@ input[type=email]:focus { border-color: var(--primary-2); box-shadow: 0 0 0 3px 
 .rc-name { font-size: 13px; font-weight: 500; }
 .info-form .btn-lg { margin-top: 6px; }
 .warn-line { background: var(--flag-soft); border-left: 4px solid var(--flag); padding: 8px 12px; border-radius: 0 8px 8px 0; }
+
+@media (min-width: 1280px) and (min-height: 800px) {
+  /* màn hình lớn: khối nằm sát dưới hàng tab, cao vừa phần màn hình còn lại; chữ/ô nhập to hơn, các dòng giãn đều */
+  .info-grid { min-height: calc(100vh - 193px); }
+  .info-side { padding: 32px; display: flex; flex-direction: column; justify-content: center; }
+  .info-side .hero { padding-bottom: 22px; margin-bottom: 22px; }
+  .info-side .hero-logo { width: 128px; height: 128px; }
+  .info-side .hero-org { font-size: 19px; margin-top: 12px; white-space: nowrap; }
+  .info-side .hero-title { font-size: 16px; }
+  .info-side .rules { flex: 0 0 auto; font-size: 16px; padding: 20px 24px; }
+  .info-side .rules summary { font-size: 17px; }
+  .rules li { margin: 12px 0; line-height: 1.6; }
+  .info-form { padding: 36px 44px; display: flex; flex-direction: column; justify-content: center; }
+  .info-form h1 { font-size: 30px; margin-bottom: 8px; }
+  .info-form .field { margin: 20px 0; }
+  .info-form .two-col .field { margin: 0; }
+  .info-form .two-col { margin: 20px 0; gap: 16px; }
+  .info-form .field > span, .info-form .field > legend { font-size: 16px; margin-bottom: 8px; }
+  .info-form input[type=text], .info-form input[type=email], .info-form select { padding: 14px 16px; font-size: 17px; }
+  .radio-row { gap: 12px; }
+  .radio-row .radio-card { padding: 18px 18px; }
+  .radio-row .rc-title { font-size: 21px; }
+  .radio-row .rc-name { font-size: 15px; }
+  .radio-row .rc-sub { font-size: 14px; }
+  .info-form .btn-lg { padding: 18px 20px; font-size: 19px; margin-top: 8px; }
+}
 
 /* màn hình làm bài: vừa khít chiều cao màn hình trên máy tính */
 .practice-tag { background: var(--ok-soft); color: var(--ok); font-weight: 700; font-size: 13px; text-align: center; padding: 10px; border-radius: 10px; margin-bottom: 12px; }

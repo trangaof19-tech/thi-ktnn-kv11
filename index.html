@@ -137,6 +137,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary-2); box-
 .opt .letter { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--border); display: grid; place-items: center; font-weight: 700; color: var(--text-2); }
 .opt.selected { border-color: var(--primary-2); background: var(--done-soft); }
 .opt.selected .letter { background: var(--primary-2); border-color: var(--primary-2); color: #fff; }
+.opt.right, .opt.right:hover { border-color: var(--ok); background: var(--ok-soft); }
+.opt.right .letter { background: var(--ok); border-color: var(--ok); color: #fff; }
+.opt.wrong, .opt.wrong:hover { border-color: var(--bad); background: var(--bad-soft); }
+.opt.wrong .letter { background: var(--bad); border-color: var(--bad); color: #fff; }
+.opt[aria-disabled=true] { cursor: default; }
+.opt.dim:hover { border-color: var(--border); background: var(--surface); }
+.q-fb { margin-top: 14px; border-radius: 10px; padding: 12px 16px; border-left: 5px solid var(--ok); background: var(--ok-soft); scroll-margin: 12px; }
+.q-fb.wrong { border-left-color: var(--bad); background: var(--bad-soft); }
+.q-fb-h { font-weight: 700; color: var(--ok); margin-bottom: 4px; }
+.q-fb.wrong .q-fb-h { color: var(--bad); }
+.q-fb-a { white-space: pre-line; }
+.q-fb-gt { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(22,32,44,.12); font-size: 14px; white-space: pre-line; }
+.q-fb-gt b { display: block; color: var(--primary); margin-bottom: 2px; }
+.t-ok { color: var(--ok); } .t-bad { color: var(--bad); }
 .nav-row { display: flex; justify-content: space-between; gap: 10px; }
 .nav-row .btn { min-width: 0; }
 
@@ -158,6 +172,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary-2); box-
 .cell { position: relative; height: 36px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 13px; font-weight: 600; color: var(--text-2); cursor: pointer; padding: 0; }
 .cell:hover { border-color: var(--primary-2); }
 .cell.done { background: var(--done); border-color: var(--done); color: #fff; }
+.cell.done.right { background: var(--ok); border-color: var(--ok); }
+.cell.done.wrong { background: var(--bad); border-color: var(--bad); }
 .cell.flag::after { content: ""; position: absolute; top: -1px; right: -1px; width: 0; height: 0; border-top: 12px solid var(--flag); border-left: 12px solid transparent; border-top-right-radius: 6px; }
 .cell.flag:not(.done) { background: var(--flag-soft); border-color: var(--flag); color: #8a5d00; }
 .cell.cur { outline: 2px solid var(--text); outline-offset: 1px; }
@@ -165,6 +181,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary-2); box-
 .legend span { display: flex; align-items: center; gap: 6px; }
 .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid var(--border); }
 .sw-done { background: var(--done); border-color: var(--done); }
+.sw-right { background: var(--ok); border-color: var(--ok); }
+.sw-wrong { background: var(--bad); border-color: var(--bad); }
+.legend .lg-prac, .instant .legend .lg-exam { display: none; }
+.instant .legend .lg-prac { display: flex; }
 .sw-todo { background: var(--surface); }
 .sw-flag { background: var(--flag-soft); border-color: var(--flag); }
 .sw-cur { outline: 2px solid var(--text); outline-offset: 1px; }
@@ -639,7 +659,7 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
     <section id="view-practice" class="view hidden">
       <div class="card practice-card">
         <div class="section-head">
-          <div><h1>Ôn tập theo mức độ</h1><div class="sub">Câu hỏi trong ngân hàng câu hỏi đã công khai · không tính giờ · không tính vào xếp hạng · xem đáp án và căn cứ sau khi nộp</div></div>
+          <div><h1>Ôn tập theo mức độ</h1><div class="sub">Câu hỏi trong ngân hàng câu hỏi đã công khai · không tính giờ · không tính vào xếp hạng · hiện đáp án ngay sau khi chọn</div></div>
         </div>
         <label class="field"><span>Email công vụ <span class="req">*</span></span>
           <input type="email" id="pEmail" placeholder="Nhập email công vụ của bạn" autocomplete="email"></label>
@@ -742,6 +762,7 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
             </div>
             <div class="q-text" id="qText"></div>
             <div class="opts" id="qOpts" role="radiogroup"></div>
+            <div class="q-fb hidden" id="qFb" aria-live="polite"></div>
           </div>
           <div class="nav-row">
             <button class="btn btn-outline" id="btnPrev" type="button">« Câu trước</button>
@@ -758,11 +779,13 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
               <div class="timer-bar"><div id="timerBar"></div></div>
             </div>
             <div class="progress-line">
-              Đã làm <b id="doneCount">0</b>/<span id="totalCount">0</span> câu
+              Đã làm <b id="doneCount">0</b>/<span id="totalCount">0</span> câu<span id="fbCount"></span>
             </div>
             <div class="grid" id="qGrid"></div>
             <div class="legend">
-              <span><i class="sw sw-done"></i>Đã làm</span>
+              <span class="lg-exam"><i class="sw sw-done"></i>Đã làm</span>
+              <span class="lg-prac"><i class="sw sw-right"></i>Đúng</span>
+              <span class="lg-prac"><i class="sw sw-wrong"></i>Sai</span>
               <span><i class="sw sw-todo"></i>Chưa làm</span>
               <span><i class="sw sw-flag"></i>Xem lại</span>
               <span><i class="sw sw-cur"></i>Đang xem</span>
@@ -1359,6 +1382,9 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
     $('timerBox').classList.toggle('hidden', ex.practice);
     $('practiceTag').classList.toggle('hidden', !ex.practice);
     $('miniTimer').classList.toggle('on', !ex.practice);
+    ex.instant = ex.practice && ex.qs.some(function (q) { return q.dung; });   // ôn tập: hiện đáp án ngay sau khi chọn
+    $('view-exam').classList.toggle('instant', ex.instant);
+    $('btnClear').classList.toggle('hidden', ex.instant);
     buildGrid();
     renderQ();
     candShow('exam');
@@ -1402,16 +1428,21 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
   }
 
   function refreshGrid() {
-    var done = 0;
+    var done = 0, dung = 0;
     Array.prototype.forEach.call($('qGrid').children, function (c, i) {
       var id = ex.qs[i].id;
       var isDone = !!ex.ans[id];
       if (isDone) done++;
+      var kq = isDone && revealed(ex.qs[i]) ? (ex.ans[id] === ex.qs[i].dung ? 'right' : 'wrong') : '';
+      if (kq === 'right') dung++;
       c.classList.toggle('done', isDone);
+      c.classList.toggle('right', kq === 'right');
+      c.classList.toggle('wrong', kq === 'wrong');
       c.classList.toggle('flag', !!ex.flags[id]);
       c.classList.toggle('cur', i === ex.cur);
     });
     $('doneCount').textContent = done;
+    $('fbCount').innerHTML = ex.instant ? ' · <b class="t-ok">Đúng ' + dung + '</b> · <b class="t-bad">Sai ' + (done - dung) + '</b>' : '';
     var g = $('qGrid'), cur = g.children[ex.cur];   // chỉ cuộn trong khung lưới
     if (cur) {
       var top = cur.offsetTop - g.offsetTop, bottom = top + cur.offsetHeight;
@@ -1420,15 +1451,31 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
     }
   }
 
+  /** Ôn tập: câu đã chọn thì hiện đáp án và khoá lại (giữ kết quả lần chọn đầu tiên). */
+  function revealed(q) { return !!(ex.practice && q.dung && ex.ans[q.id]); }
+
+  function renderFeedback(q) {
+    var on = revealed(q), fb = $('qFb');
+    fb.classList.toggle('hidden', !on);
+    if (!on) { fb.innerHTML = ''; return; }
+    var ok = ex.ans[q.id] === q.dung;
+    fb.className = 'q-fb ' + (ok ? 'right' : 'wrong');
+    fb.innerHTML = '<div class="q-fb-h">' + (ok ? '✓ Chính xác! Đáp án đúng là ' + esc(q.dung) : '✗ Chưa đúng. Bạn chọn ' + esc(ex.ans[q.id]) + ', đáp án đúng là ' + esc(q.dung)) + '</div>' +
+      '<div class="q-fb-a"><b>' + esc(q.dung) + '.</b> ' + esc(q.opts[LETTERS.indexOf(q.dung)] || '') + '</div>' +
+      (q.gt ? '<div class="q-fb-gt"><b>Căn cứ / Giải thích</b>' + esc(q.gt) + '</div>' : '');
+  }
+
   function renderQ() {
-    var q = ex.qs[ex.cur];
+    var q = ex.qs[ex.cur], rev = revealed(q);
     $('qIndex').textContent = 'Câu ' + (ex.cur + 1) + ' / ' + ex.qs.length;
     $('qText').textContent = q.q;
     $('qOpts').innerHTML = q.opts.map(function (o, k) {
       var L = LETTERS[k], sel = ex.ans[q.id] === L;
-      return '<button type="button" class="opt' + (sel ? ' selected' : '') + '" data-l="' + L + '" role="radio" aria-checked="' + sel + '">' +
+      var kq = !rev ? '' : L === q.dung ? ' right' : sel ? ' wrong' : ' dim';
+      return '<button type="button" class="opt' + (sel ? ' selected' : '') + kq + '"' + (rev ? ' aria-disabled="true"' : '') + ' data-l="' + L + '" role="radio" aria-checked="' + sel + '">' +
         '<span class="letter">' + L + '</span><span>' + esc(o) + '</span></button>';
     }).join('');
+    renderFeedback(q);
     var f = !!ex.flags[q.id];
     $('btnFlag').setAttribute('aria-pressed', f);
     $('btnFlag').querySelector('span').textContent = f ? 'Đã đánh dấu' : 'Đánh dấu xem lại';
@@ -1441,10 +1488,11 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
   function choose(L) {
     if (ex.locked) return;
     var q = ex.qs[ex.cur];
-    if (LETTERS.indexOf(L) >= q.opts.length) return;
+    if (LETTERS.indexOf(L) >= q.opts.length || revealed(q)) return;
     ex.ans[q.id] = L;
     saveState();
     renderQ();
+    if (revealed(q)) $('qFb').scrollIntoView({ block: 'nearest' });   // câu dài: cuộn tới phần đáp án
   }
 
   function go(d) {
@@ -1472,7 +1520,7 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
     };
     $('btnExit').onclick = function () {
       if (!ex || ex.finished || ex.submitting) return;
-      confirmBox(ex.practice ? 'Thoát phần làm lại câu sai?' : 'Thoát bài thi?',
+      confirmBox(ex.practice ? 'Thoát phần ôn tập?' : 'Thoát bài thi?',
         '<p class="warn-line">Bài làm <b>sẽ không được lưu</b>, không có kết quả và không tính vào bảng xếp hạng.</p>' +
         '<p class="muted">Bạn sẽ quay về màn hình đăng nhập.</p>', 'Thoát, không lưu', 'Làm tiếp').then(function (y) {
         if (!y || !ex || ex.finished) return;

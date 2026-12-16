@@ -1094,7 +1094,7 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
       });
       r.rpc(fn, args, ACC);
     }).catch(function (e) {
-      if (ACC && fn !== 'checkAccess' && /^Mã truy cập/.test(e.message || '')) lockOut(e.message);   // mã bị thu hồi / đổi
+      if (ACC && fn !== 'checkAccess' && fn !== 'boot' && /^Mã truy cập/.test(e.message || '')) lockOut(e.message);   // mã bị thu hồi / đổi
       throw e;
     });
   }
@@ -1200,34 +1200,63 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
   }
 
   function startPublic() {
-    loading(true, 'Đang tải...');
-    callRetry(8, 'getInitData').then(function (d) {
+    // Mở nhanh: hiện ngay giao diện theo cấu hình đã lưu lần trước, đồng thời hỏi máy chủ ở phía sau.
+    var luu = load('init_cache'), a = load('exam_access');
+    var coMa = !!(a && a.email && a.code), nhanh = !!(luu && luu.ngach && luu.phongBan);
+    if (nhanh) {
+      renderInit(luu);
+      if (luu.gate && !coMa) showGate('');
+      else { ACC = luu.gate ? a : null; enterApp(); }
+    } else loading(true, 'Đang tải...');
+    callRetry(8, 'boot', coMa ? a.email : '', coMa ? a.code : '').then(function (r) {
+      var d = r.init;
+      store('init_cache', d);
+      if (!nhanh || JSON.stringify(d) !== JSON.stringify(luu)) renderInit(d);
+      if (r.err) { if (nhanh) lockOut(r.err); else { store('exam_access'); showGate(r.err); } return; }
+      if (nhanh) {
+        var oCong = !$('view-gate').classList.contains('hidden');
+        if (d.gate && !ACC && !oCong && !(ex && !ex.finished)) showGate('');   // quản trị vừa bật lại yêu cầu mã
+        else if (!d.gate && oCong) enterApp();                                 // quản trị vừa tắt yêu cầu mã
+        else if (ACC && r.acc && r.acc.hoTen) ACC.hoTen = r.acc.hoTen;
+        return;
+      }
+      if (d.gate && !coMa) { showGate(''); return; }
+      ACC = d.gate ? { email: a.email, code: a.code, hoTen: (r.acc && r.acc.hoTen) || a.hoTen || '' } : null;
+      enterApp();
+    }).catch(function (e) { loading(false); toast(e.message, true); });
+
+    /** Đổ cấu hình vào giao diện; gọi lại được nhiều lần, giữ nguyên lựa chọn đang có. */
+    function renderInit(d) {
+      var lanDau = !init, pbCu = $('fPhongBan').value, ngCu = (document.querySelector('input[name=ngach]:checked') || {}).value;
       init = d;
       $('brandTitle').textContent = d.donVi;
       $('brandSub').textContent = d.tieuDe;
       var pb = $('fPhongBan');
+      while (pb.options.length > 1) pb.remove(1);
       d.phongBan.forEach(function (p) { var o = document.createElement('option'); o.value = o.textContent = p; pb.appendChild(o); });
       $('fNgach').innerHTML = d.ngach.map(function (n) {
         return '<label class="radio-card"><input type="radio" name="ngach" value="' + esc(n.ma) + '">' +
           '<div><div class="rc-title">' + esc(n.ma) + '</div><div class="rc-name">' + esc(n.ten) + '</div>' +
           '<div class="rc-sub">' + n.soCau + ' câu · ' + n.phut + ' phút</div></div></label>';
       }).join('');
-      $('fNgach').addEventListener('change', function () {
+      if (lanDau) $('fNgach').addEventListener('change', function () {
         Array.prototype.forEach.call(document.querySelectorAll('.radio-card'), function (c) {
           c.classList.toggle('checked', c.querySelector('input').checked);
         });
         setErr('fNgach', '');
       });
       var last = profile();
-      $('fEmail').value = last.email || ''; $('fHoTen').value = last.hoTen || ''; pb.value = last.phongBan || '';
-      if (last.ngach) {
-        var r = document.querySelector('input[name=ngach][value="' + last.ngach + '"]');
+      if (lanDau) { $('fEmail').value = last.email || ''; $('fHoTen').value = last.hoTen || ''; }
+      pb.value = lanDau ? last.phongBan || '' : pbCu;
+      var ng = lanDau ? last.ngach : ngCu;
+      if (ng) {
+        var r = document.querySelector('input[name=ngach][value="' + ng + '"]');
         if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
       }
+      if (!lanDau) return;
       if (load('exam_tok')) $('resumeBox').classList.remove('hidden');
       if (window.innerWidth < 700) $('rulesBox').removeAttribute('open');
-      afterInit();
-    }).catch(function (e) { loading(false); toast(e.message, true); });
+    }
 
     $('gateForm').addEventListener('submit', onGate);
     $('srcNoticeX').onclick = function () { noticeOff = true; $('srcNotice').classList.add('hidden'); };
@@ -1271,19 +1300,6 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
   }
 
   /* ---------------- Mã truy cập ---------------- */
-  /** Sau khi tải cấu hình: nếu đang bật yêu cầu mã thì kiểm tra mã đã lưu trên máy, không có thì hiện màn hình nhập mã. */
-  function afterInit() {
-    if (!init.gate) { enterApp(); return; }
-    var a = load('exam_access');
-    if (!a || !a.email || !a.code) { showGate(''); return; }
-    callRetry(5, 'checkAccess', a.email, a.code).then(function (r) {
-      ACC = { email: a.email, code: a.code, hoTen: (r && r.hoTen) || a.hoTen || '' };
-      enterApp();
-    }).catch(function (e) {
-      if (/Mã truy cập/.test(e.message || '')) { store('exam_access'); showGate(e.message); }
-      else { ACC = a; enterApp(); toast(e.message, true); }   // mất mạng: vẫn cho vào, máy chủ sẽ kiểm tra lại mã ở mỗi thao tác
-    });
-  }
   function showGate(msg) {
     loading(false);
     ACC = null;

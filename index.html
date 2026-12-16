@@ -2587,7 +2587,19 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
 (function () {
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if ('serviceWorker' in navigator) {
+    // Có bản mới -> tự tải lại ngay khi vừa mở app; không bao giờ tải lại khi đang thi / ôn tập / xem kết quả
+    var hadSw = !!navigator.serviceWorker.controller, t0 = Date.now(), reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      var dang = ['gate', 'info', 'practice', 'rank', 'me', 'exam', 'result'].filter(function (v) {
+        var el = document.getElementById('view-' + v); return el && !el.classList.contains('hidden'); })[0];
+      var dlg = document.getElementById('modal');
+      var ban = (dang && dang !== 'gate' && dang !== 'info') || (dlg && !dlg.classList.contains('hidden'));
+      if (!hadSw || reloaded || ban || Date.now() - t0 > 60000) return;
+      reloaded = true; location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
+  }
   var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
   var inExe = /ThiKTNN-Desktop/.test(navigator.userAgent);
   if (standalone || inExe || get('install_later') === '1') return;

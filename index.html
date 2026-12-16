@@ -516,6 +516,16 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
   .card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
   .wq { break-inside: avoid; }
 }
+/* chú ý về câu hỏi ngoài ngân hàng */
+.src-notice { display: flex; align-items: center; gap: 12px; background: var(--flag-soft); border: 1px solid var(--flag); border-left-width: 5px; border-radius: 10px; padding: 8px 8px 8px 16px; margin-bottom: 14px; color: #5c3f00; font-size: 15px; }
+.src-notice > div { flex: 1; }
+.src-notice.narrow { max-width: 620px; margin: 16px auto 0; }
+.src-notice button { flex: none; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.src-notice button:hover { background: rgba(92,63,0,.12); }
+.src-notice:not(.hidden) ~ #view-gate .gate-card { margin-top: 14px; }
+@media (min-width: 1280px) and (min-height: 800px) {
+  .src-notice:not(.hidden) ~ #view-info .info-grid { min-height: calc(100vh - 265px); }
+}
 </style>
   
 
@@ -575,6 +585,12 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
       <button class="ctab" data-v="rank" type="button">Xếp hạng<span class="hide-sm"> hôm nay</span></button>
       <button class="ctab" data-v="me" type="button">Cá nhân</button>
     </nav>
+
+    <!-- Chú ý về câu hỏi ngoài ngân hàng (hiện ở màn hình đăng nhập và trang Làm bài; bấm X để bỏ qua) -->
+    <div class="src-notice hidden" id="srcNotice" role="note">
+      <div><b>Chú ý:</b> Danh sách câu hỏi Ngoài ngân hàng câu hỏi dựa trên phân tích dữ liệu của văn bản pháp luật chỉ mang tính tham khảo!</div>
+      <button type="button" id="srcNoticeX" aria-label="Bỏ qua chú ý" title="Bỏ qua">✕</button>
+    </div>
 
     <!-- 0. VÀO APP BẰNG MÃ TRUY CẬP (do quản trị viên cấp) -->
     <section id="view-gate" class="view hidden">
@@ -1099,7 +1115,10 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
   function sstore(k, v) { try { if (v === undefined) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} }
   function sload(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
 
+  var noticeOff = false;   // đã bấm X bỏ qua chú ý (chỉ trong lần mở app này)
   function show(view) {
+    $('srcNotice').classList.toggle('hidden', noticeOff || (view !== 'gate' && view !== 'info'));
+    $('srcNotice').classList.toggle('narrow', view === 'gate');
     ['gate', 'info', 'practice', 'rank', 'me', 'exam', 'result', 'login', 'admin'].forEach(function (v) { var el = $('view-' + v); if (el) el.classList.toggle('hidden', v !== view); });
     window.scrollTo(0, 0);
   }
@@ -1207,6 +1226,7 @@ input[readonly] { background: var(--surface-2); color: var(--text-2); }
     }).catch(function (e) { loading(false); toast(e.message, true); });
 
     $('gateForm').addEventListener('submit', onGate);
+    $('srcNoticeX').onclick = function () { noticeOff = true; $('srcNotice').classList.add('hidden'); };
     $('gCode').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); $('gateMsg').textContent = ''; });
     $('gEmail').addEventListener('input', function () { $('gateMsg').textContent = ''; });
 
